@@ -313,6 +313,15 @@ class MateTweak:
         subprocess.call(['pkexec', mate_tweak_helper, 'autostop', filename], stdout=DEVNULL, stderr=DEVNULL)
 
     def check_wm_features(self):
+        display = Gdk.Display.get_default()
+        assert display is not None
+        # detect non X11 (mainly wayland)
+        if not isinstance(display, gi.repository.GdkX11.X11Display):
+            self.isX11 = False
+            self.current_wm = 'Unknown'
+            return
+        self.isX11 = True
+
         screen = Gdk.Screen.get_default()
         current_wm = GdkX11.X11Screen.get_window_manager_name(screen)
 
@@ -999,8 +1008,9 @@ class MateTweak:
         elif schema == "org.mate.session.required-components" and key == "windowmanager":
             # If the window manager is being changed, replace it now!
             wm = value
-            self.replace_windowmanager(wm)
-            self.update_windowmanager_widgets()
+            if self.isX11:
+                self.replace_windowmanager(wm)
+                self.update_windowmanager_widgets()
 
         elif schema == 'org.mate.interface' and key == 'window-scaling-factor':
             # If window scaling is being changed make sure mate-panel is still running
@@ -1652,11 +1662,16 @@ class MateTweak:
         self.update_window_controls()
 
         # Window manager
-        self.make_list_of_window_managers()
-        self.builder.get_object("combobox_window_manager").set_tooltip_text(_("The new window manager will be activated upon selection."))
-        self.builder.get_object("caption_window_manager").set_markup("<small>" + _("Select a window manager.") + "</small>")
-        self.init_combobox("org.mate.session.required-components", "windowmanager", "combobox_window_manager")
-        self.update_windowmanager_widgets()
+        if self.isX11:
+            self.make_list_of_window_managers()
+            self.builder.get_object("combobox_window_manager").set_tooltip_text(_("The new window manager will be activated upon selection."))
+            self.builder.get_object("caption_window_manager").set_markup("<small>" + _("Select a window manager.") + "</small>")
+            self.init_combobox("org.mate.session.required-components", "windowmanager", "combobox_window_manager")
+            self.update_windowmanager_widgets()
+        else:
+            self.builder.get_object("label_unknown_wm").set_markup('<span size="small">' + _("Only supported on X Window System (X11).") + '</span>')
+            self.builder.get_object("combobox_window_manager").hide()
+            self.builder.get_object("caption_window_manager").hide()
 
         # Panel layouts
         self.make_list_of_panel_layouts()
